@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#78c257">
+<title>FacePalm Game</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="classico">
+
+<!-- ============ TELA DE LOGIN (estilo original Android) ============ -->
+<!-- Referência: android/app/src/main/res/layout/activity_login.xml
+     - fundo #F5F5F5, logo androidfacepalm 180dp, título "FacePalm Game"
+       28sp bold preto, campos Usuário / Senha, botão Entrar -->
+<main id="screen-login" class="screen screen-login">
+  <div class="login-card">
+    <div class="login-logo-wrap">
+      <!-- Arte original do repo. Caminho relativo ao repo: web/ -> ../android/... -->
+      <img id="login-mascot" class="mascot-img"
+           src="../android/app/src/main/res/drawable/androidfacepalm.png"
+           alt="Robô Android verde fazendo facepalm"
+           width="180" height="180"
+           onerror="this.style.display='none';document.getElementById('login-mascot-fallback').style.display='flex';">
+      <div id="login-mascot-fallback" class="mascot-fallback" style="display:none" aria-hidden="true">🤦</div>
+    </div>
+    <h1 class="login-title">FacePalm Game</h1>
+    <p class="login-subtitle">Toque, chacoalhe e faça facepalm para ganhar pontos.</p>
+
+    <form id="login-form" autocomplete="off">
+      <label class="field-label" for="input-user">Usuário</label>
+      <input id="input-user" type="text" placeholder="Usuário" maxlength="24" required>
+      <label class="field-label" for="input-pass">Senha</label>
+      <input id="input-pass" type="password" placeholder="Senha" maxlength="64">
+      <button type="submit" class="btn btn-primary btn-block" id="btn-entrar">Entrar</button>
+    </form>
+
+    <button class="btn btn-ghost btn-block" id="btn-guest" type="button">Jogar como convidado</button>
+    <p class="login-note">Sem backend ainda: o login é local. Quando a API existir
+      (ver <code>backend/API.md</code>), <code>POST /login</code> vai validar aqui.</p>
+  </div>
+</main>
+
+<!-- ============ TELA DO JOGO ============ -->
+<main id="screen-game" class="screen screen-game" hidden>
+  <header class="game-header">
+    <div class="player-box">
+      <span class="player-avatar" aria-hidden="true">🤦</span>
+      <div class="player-info">
+        <input id="player-name" type="text" maxlength="24" aria-label="Nome do jogador">
+        <div class="level-line">
+          <span id="level-label">Nível 1</span>
+          <div class="xp-bar"><div id="xp-fill" class="xp-fill"></div></div>
+          <span id="xp-label">0 / 100</span>
+        </div>
+      </div>
+    </div>
+    <button id="btn-reset" class="btn btn-small btn-danger" type="button" title="Apagar save local">Reset</button>
+  </header>
+
+  <section class="stats-grid" aria-label="Recursos">
+    <div class="stat"><span class="stat-label">👆 Cliques</span><strong id="stat-clicks">0</strong></div>
+    <div class="stat"><span class="stat-label">🪙 Moedas</span><strong id="stat-coins">0</strong></div>
+    <div class="stat"><span class="stat-label">💎 Cristais</span><strong id="stat-crystals">0</strong></div>
+    <div class="stat"><span class="stat-label">⚡ Por toque</span><strong id="stat-per-tap">+1</strong></div>
+  </section>
+
+  <div id="turbo-banner" class="turbo-banner" hidden>🔥 BÔNUS TURBO ativo — ganhos ×2 por <span id="turbo-timer">0s</span></div>
+  <div id="sensor-banner" class="sensor-banner" hidden>📳 Sensor de movimento ativo</div>
+
+  <!-- Área de toque -->
+  <section class="tap-area" aria-label="Área de toque">
+    <div id="tap-target" class="tap-target" role="button" tabindex="0" aria-label="Tocar no mascote para ganhar pontos. Segure para facepalm.">
+      <img id="game-mascot" class="mascot-img tap-mascot"
+           src="../android/app/src/main/res/drawable/androidfacepalm.png"
+           alt="Robô Android verde fazendo facepalm"
+           draggable="false"
+           onerror="this.style.display='none';document.getElementById('game-mascot-fallback').style.display='flex';">
+      <div id="game-mascot-fallback" class="mascot-fallback tap-fallback" style="display:none" aria-hidden="true">🤦</div>
+      <div id="float-layer" class="float-layer" aria-hidden="true"></div>
+    </div>
+    <p class="tap-hint">Toque: <strong id="hint-tap">+1</strong> &nbsp;•&nbsp; Segure: facepalm <strong id="hint-facepalm">+10</strong> &nbsp;•&nbsp; Chacoalhe: <strong id="hint-shake">+5</strong></p>
+    <p class="tap-hint small">Dica: no celular, chacoalhe o aparelho. No computador, use o botão Chacoalhar.</p>
+  </section>
+
+  <section class="actions-row">
+    <button id="btn-shake" class="btn btn-primary btn-shake" type="button">📳 Chacoalhar (+<span id="shake-value">5</span>)</button>
+    <button id="btn-facepalm" class="btn btn-primary btn-facepalm" type="button">🤦 Facepalm (+<span id="facepalm-value">10</span>)</button>
+    <button id="btn-motion" class="btn btn-ghost" type="button">Ativar sensor de movimento</button>
+  </section>
+
+  <!-- Facepalm por aproximação: sensor do aparelho → câmera frontal → zona -->
+  <section class="prox-section" aria-label="Sensor de proximidade">
+    <button id="btn-prox" class="btn btn-ghost btn-block" type="button">Ativar sensor de proximidade</button>
+    <div id="prox-zone" class="prox-zone" hidden role="button" tabindex="0" aria-label="Zona de aproximação: passe o dedo aqui para facepalm">🤚</div>
+    <p id="prox-status" class="prox-status" role="status" aria-live="polite"></p>
+    <p class="tap-hint small">Sem sensor no aparelho? Ative acima: o jogo tenta o sensor,
+      depois a câmera frontal (só o brilho é medido, nada é gravado) e,
+      por último, a zona de aproximação — ou segure o mascote por ≥ 600 ms.</p>
+  </section>
+
+  <p id="toast" class="toast" role="status" aria-live="polite"></p>
+
+  <!-- Abas -->
+  <nav class="tabs" role="tablist" aria-label="Seções do jogo">
+    <button class="tab active" data-tab="tab-shop" role="tab" type="button">🛒 Loja</button>
+    <button class="tab" data-tab="tab-missions" role="tab" type="button">🎯 Missões <span id="missions-badge" class="badge" hidden>!</span></button>
+    <button class="tab" data-tab="tab-achievements" role="tab" type="button">🏆 Conquistas</button>
+    <button class="tab" data-tab="tab-themes" role="tab" type="button">🎨 Temas</button>
+    <button class="tab" data-tab="tab-ranking" role="tab" type="button">📊 Ranking</button>
+  </nav>
+
+  <section id="tab-shop" class="tab-panel active" role="tabpanel">
+    <h2>Loja</h2>
+    <p class="panel-note">Preços em moedas. O preço sobe a cada nível comprado.</p>
+    <div id="shop-list" class="shop-list"></div>
+  </section>
+
+  <section id="tab-missions" class="tab-panel" role="tabpanel">
+    <h2>Missões diárias</h2>
+    <p class="panel-note">Reiniciam todo dia (<span id="missions-date"></span>). Recompensa em moedas + cristais.</p>
+    <div id="missions-list" class="missions-list"></div>
+  </section>
+
+  <section id="tab-achievements" class="tab-panel" role="tabpanel">
+    <h2>Conquistas</h2>
+    <p class="panel-note">Recompensa automática ao desbloquear. <span id="achievements-count"></span></p>
+    <div id="achievements-list" class="achievements-list"></div>
+  </section>
+
+  <section id="tab-themes" class="tab-panel" role="tabpanel">
+    <h2>Temas</h2>
+    <p class="panel-note">Compráveis com cristais 💎. O tema muda as cores do jogo.</p>
+    <div id="themes-list" class="themes-list"></div>
+  </section>
+
+  <section id="tab-ranking" class="tab-panel" role="tabpanel">
+    <h2>Ranking local</h2>
+    <p class="panel-note">Ranking neste aparelho (localStorage). Quando a API existir, <code>GET /ranking</code> vai trazer o ranking global.</p>
+    <div class="ranking-milestones" id="ranking-milestones"></div>
+    <ol id="ranking-list" class="ranking-list"></ol>
+    <button id="btn-save-ranking" class="btn btn-ghost" type="button">Salvar minha pontuação no ranking local</button>
+  </section>
+
+  <footer class="game-footer">
+    <button id="btn-jogar" class="btn btn-primary btn-block" type="button">Jogar</button>
+    <p class="footer-note">FacePalm Game — versão web. Arte original do repositório:
+      <code>android/app/src/main/res/drawable/androidfacepalm.png</code>.
+      Progresso salvo localmente até o backend existir (ver <code>backend/API.md</code>).</p>
+  </footer>
+
+  <!-- Barra fixa inferior (só celular): a loja ficava escondida abaixo da
+       dobra no mobile. Os botões rolam instantaneamente até a aba. -->
+  <nav class="bottom-nav" aria-label="Navegação rápida">
+    <button type="button" data-goto="tab-shop" class="active">🛒<span>Loja</span></button>
+    <button type="button" data-goto="tab-missions">🎯<span>Missões</span></button>
+    <button type="button" data-goto="tab-achievements">🏆<span>Conquistas</span></button>
+    <button type="button" data-goto="tab-themes">🎨<span>Temas</span></button>
+  </nav>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
