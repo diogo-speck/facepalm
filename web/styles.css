@@ -7,6 +7,7 @@
   --radius: 16px;
   --shadow: 0 6px 24px rgba(0, 0, 0, .14);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --shake: #2ec4b6; /* Shake: teal fixo em todos os temas */
 }
 
 * { box-sizing: border-box; }
@@ -35,6 +36,10 @@ body[data-theme="piratas"] {
   --bg: #2b1a0e; --surface: #3d2716; --text: #ffe9c4; --muted: #c9a87c;
   --primary: #c98a2b; --primary-dark: #a66d1d; --accent: #ffcf3f;
   --border: #5a3d22; --gold: #ffd166; --card: #3d2716;
+  /* Facepalm escurecido (v2.1): era #3fa7a0, quase igual ao teal do
+     Shake (#2ec4b6). Novo #2a7f78 distingue os dois botões e o texto
+     branco fica mais legível (contraste ~2,9:1 → ~4,8:1). */
+  --facepalm: #2a7f78;
 }
 body[data-theme="medieval"] {
   --bg: #2a0e0e; --surface: #3d1515; --text: #ffe9d6; --muted: #d6a08a;
@@ -95,12 +100,22 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: var(--pri
   font: inherit; font-weight: 700; cursor: pointer; border: none;
   border-radius: 12px; padding: 12px 16px; background: var(--surface);
   color: var(--text); border: 1px solid var(--border);
+  min-height: 48px; /* alvos de toque maiores (v2.1) */
 }
 .btn:hover { filter: brightness(.97); }
 .btn:active { transform: scale(.98); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn-primary { background: var(--primary); color: #fff; border-color: transparent; }
 .btn-primary:hover { background: var(--primary-dark); }
+/* Shake e Facepalm com cores próprias e distintas (v2.1): Shake é teal
+   fixo (#2ec4b6); Facepalm usa --facepalm do tema (só Piratas define:
+   #2a7f78 escuro) e nos demais cai para --primary-dark. */
+.btn-shake { background: var(--shake); border-color: transparent; }
+.btn-shake:hover { filter: brightness(.92); }
+.btn-facepalm { background: var(--facepalm, var(--primary-dark)); border-color: transparent; }
+.btn-facepalm:hover { filter: brightness(.92); }
+/* Mesmo feedback do toque: apertar afunda o botão (scale 0,94). */
+.btn-shake.pressed, .btn-facepalm.pressed { transform: scale(.94); }
 .btn-ghost { background: transparent; }
 .btn-small { padding: 8px 10px; font-size: .85rem; }
 .btn-danger { color: #c0392b; border-color: #e0a9a9; }
@@ -141,7 +156,9 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: var(--pri
 /* ---------- Área de toque ---------- */
 .tap-area { text-align: center; margin: 8px 0; }
 .tap-target {
-  position: relative; width: 240px; height: 240px; margin: 0 auto;
+  /* Mascote menor no celular (v2.1: era 240px): a loja ficava abaixo da
+     dobra porque a primeira tela era só mascote + botões. */
+  position: relative; width: 200px; height: 200px; margin: 0 auto;
   border-radius: 50%; background: var(--surface); border: 3px solid var(--primary);
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; user-select: none; touch-action: manipulation;
@@ -166,7 +183,20 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: var(--pri
 .tap-hint.small { font-size: .8rem; }
 
 .actions-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
-.actions-row .btn { flex: 1 1 140px; }
+.actions-row .btn { flex: 1 1 140px; min-height: 64px; /* igual ao Space */ }
+
+/* ---------- Sensor de proximidade ---------- */
+.prox-section { margin: 12px 0; text-align: center; }
+.prox-section .btn-block { margin-top: 0; }
+.prox-zone {
+  width: 96px; height: 96px; margin: 12px auto; border-radius: 50%;
+  background: var(--surface); border: 3px dashed var(--primary);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.5rem; cursor: pointer; user-select: none;
+  touch-action: manipulation;
+}
+.prox-zone:active { transform: scale(.94); }
+.prox-status { color: var(--muted); font-size: .85rem; min-height: 1.2em; }
 
 .toast {
   min-height: 1.4em; text-align: center; font-weight: 700; color: var(--primary-dark);
@@ -178,7 +208,7 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: var(--pri
 .tab {
   flex: 1 0 auto; padding: 10px 10px; border-radius: 10px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
-  white-space: nowrap;
+  white-space: nowrap; min-height: 52px;
 }
 .tab.active { background: var(--primary); color: #fff; border-color: transparent; }
 .badge {
@@ -201,6 +231,7 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: var(--pri
 .card p { margin: 0; color: var(--muted); font-size: .88rem; }
 .card .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .card .price { font-weight: 800; }
+.card .btn { min-height: 52px; }
 .card.locked { opacity: .65; }
 .card.unlocked { border-color: var(--primary); }
 .progress { height: 8px; background: var(--border); border-radius: 99px; overflow: hidden; }
@@ -216,3 +247,27 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: var(--pri
 .milestone.reached { background: var(--primary); color: #fff; }
 
 .game-footer { margin-top: 16px; text-align: center; }
+
+/* ---------- Barra fixa inferior (só celular) ---------- */
+/* A loja ficava escondida abaixo da dobra no mobile: a primeira tela era
+   só mascote + botões. A barra fixa dá acesso direto a Loja/Missões/
+   Conquistas/Temas sem depender de descobrir a rolagem. */
+.screen-game { padding-bottom: 96px; }
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: flex; background: var(--surface); border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, .15);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+}
+.bottom-nav button {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-height: 60px; padding: 8px 4px; font-size: 1.1rem;
+  background: transparent; border: none; color: var(--text);
+  font-family: inherit; cursor: pointer; border-radius: 10px;
+}
+.bottom-nav button span { font-size: .72rem; font-weight: 700; }
+.bottom-nav button.active { background: var(--primary); color: #fff; }
+@media (min-width: 900px) {
+  .bottom-nav { display: none; }
+  .screen-game { padding-bottom: 24px; }
+}

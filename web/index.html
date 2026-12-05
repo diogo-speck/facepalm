@@ -84,9 +84,19 @@
   </section>
 
   <section class="actions-row">
-    <button id="btn-shake" class="btn btn-primary" type="button">📳 Chacoalhar (+<span id="shake-value">5</span>)</button>
-    <button id="btn-facepalm" class="btn btn-primary" type="button">🤦 Facepalm (+<span id="facepalm-value">10</span>)</button>
+    <button id="btn-shake" class="btn btn-primary btn-shake" type="button">📳 Chacoalhar (+<span id="shake-value">5</span>)</button>
+    <button id="btn-facepalm" class="btn btn-primary btn-facepalm" type="button">🤦 Facepalm (+<span id="facepalm-value">10</span>)</button>
     <button id="btn-motion" class="btn btn-ghost" type="button">Ativar sensor de movimento</button>
+  </section>
+
+  <!-- Facepalm por aproximação: sensor do aparelho → câmera frontal → zona -->
+  <section class="prox-section" aria-label="Sensor de proximidade">
+    <button id="btn-prox" class="btn btn-ghost btn-block" type="button">Ativar sensor de proximidade</button>
+    <div id="prox-zone" class="prox-zone" hidden role="button" tabindex="0" aria-label="Zona de aproximação: passe o dedo aqui para facepalm">🤚</div>
+    <p id="prox-status" class="prox-status" role="status" aria-live="polite"></p>
+    <p class="tap-hint small">Sem sensor no aparelho? Ative acima: o jogo tenta o sensor,
+      depois a câmera frontal (só o brilho é medido, nada é gravado) e,
+      por último, a zona de aproximação — ou segure o mascote por ≥ 600 ms.</p>
   </section>
 
   <p id="toast" class="toast" role="status" aria-live="polite"></p>
@@ -138,6 +148,15 @@
       <code>android/app/src/main/res/drawable/androidfacepalm.png</code>.
       Progresso salvo localmente até o backend existir (ver <code>backend/API.md</code>).</p>
   </footer>
+
+  <!-- Barra fixa inferior (só celular): a loja ficava escondida abaixo da
+       dobra no mobile. Os botões rolam instantaneamente até a aba. -->
+  <nav class="bottom-nav" aria-label="Navegação rápida">
+    <button type="button" data-goto="tab-shop" class="active">🛒<span>Loja</span></button>
+    <button type="button" data-goto="tab-missions">🎯<span>Missões</span></button>
+    <button type="button" data-goto="tab-achievements">🏆<span>Conquistas</span></button>
+    <button type="button" data-goto="tab-themes">🎨<span>Temas</span></button>
+  </nav>
 </main>
 
 <script src="app.js"></script>

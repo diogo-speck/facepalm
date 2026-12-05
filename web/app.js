@@ -5,12 +5,24 @@
    Regras da spec:
      toque (tap)      +1 clique  (com upgrades)
      chacoalhar       +5 cliques (acelerômetro; botão = fallback desktop)
-     proximidade      +10 cliques (facepalm — segurar o mascote/botão)
+     proximidade      +10 cliques (facepalm — sensor, câmera ou zona)
    Moedas = ouro/moedas, cristais = moeda premium, nível, missões diárias,
    conquistas, loja, 6 temas, ranking local.
    Backend: ainda não existe (backend/ e web/ estavam vazios no repo).
    A camada de API abaixo tenta fetch e cai para o save local (localStorage).
    Ver backend/API.md para o contrato completo.
+
+   Histórico de equilíbrio (atualizado após os testes no Space):
+   - v2: Dedo Treinado máx. 20 (era 50) e preço ×1,9/nível; Multiplicador
+     +50% por nível (multiplicativo, 1,5^n — era +1× por nível, ou seja ×2);
+     Sensor Plus +40%/nível e Super Shake +60%/nível sobre a base de
+     shake/facepalm; missões niveladas pelo esforço; conquistas 11→21;
+     ranking com 10 patentes. Saves antigos continuam válidos: quem já
+     tinha Dedo Treinado acima de 20 mantém o bônus, só não sobe mais.
+   - v2.1: botões Shake/Facepalm com o mesmo feedback do toque; facepalm
+     por aproximação (sensor do aparelho → câmera frontal → zona de
+     aproximação); clique do mascote com fallback onClick e sem remontar
+     a imagem (bug: o clique parava depois de trocar de aba).
    ========================================================================== */
 
 /* ---------------- Configuração da API ---------------- */
@@ -51,43 +63,60 @@ async function apiGetRanking()          { return apiRequest('/ranking', 'GET'); 
 async function apiSave(player)          { return apiRequest('/save', 'POST', player); }
 
 /* ---------------- Catálogos ---------------- */
+/* Loja rebalanceada (v2): o toque não dispara mais na frente do shake e
+   do facepalm. Dedo Treinado capped em 20 com preço subindo ×1,9/nível;
+   Multiplicador é multiplicativo (+50%/nível = 1,5^n) e vale para TODOS
+   os ganhos; Sensor Plus e Super Shake são % sobre a base de shake/facepalm. */
 const SHOP = [
-  { id: 'dedo',       name: 'Dedo Treinado',   icon: '👆', base: 50,  scale: 1.6, max: 50,
-    desc: '+1 por toque, por nível.' },
-  { id: 'mult',       name: 'Multiplicador ×2', icon: '✖️', base: 200, scale: 2.2, max: 10,
-    desc: '+1× no multiplicador de todos os ganhos, por nível (Nv.1 = ×2).' },
+  { id: 'dedo',       name: 'Dedo Treinado',   icon: '👆', base: 50,  scale: 1.9, max: 20,
+    desc: '+1 por toque, por nível. Máx. 20.' },
+  { id: 'mult',       name: 'Multiplicador +50%', icon: '✖️', base: 200, scale: 2.2, max: 10,
+    desc: '+50% em todos os ganhos, por nível (multiplicativo: Nv.1 = ×1,5).' },
   { id: 'sensor',     name: 'Sensor Plus',     icon: '📡', base: 150, scale: 1.8, max: 20,
-    desc: '+2 no shake e +5 no facepalm, por nível.' },
+    desc: '+40% no shake e no facepalm, por nível.' },
   { id: 'superShake', name: 'Super Shake',     icon: '📳', base: 300, scale: 2.0, max: 20,
-    desc: '+5 no shake, por nível.' },
+    desc: '+60% no shake, por nível.' },
   { id: 'auto',       name: 'Toque Automático', icon: '🤖', base: 500, scale: 2.0, max: 10,
     desc: '+1 toque automático por segundo, por nível (vale o valor do toque).' },
   { id: 'turbo',      name: 'Bônus Turbo',     icon: '🔥', base: 200, scale: 1.5, max: 99,
     desc: 'Consumível: ganhos ×2 por 60s. Cada nível comprado soma +30s na próxima ativação.' },
 ];
 
+/* Missões niveladas pelo esforço (v2): alvos menores nas ações mais
+   trabalhosas e recompensas mistas (moedas + cristais) exibidas no card. */
 const MISSIONS = [
-  { id: 'toques100',  title: 'Aquecimento',    metric: 'taps',      target: 100, rewardCoins: 100, rewardCrystals: 5,
-    desc: 'Toque 100 vezes.' },
-  { id: 'shakes15',   title: 'Chacoalhador',   metric: 'shakes',    target: 15,  rewardCoins: 150, rewardCrystals: 5,
-    desc: 'Chacoalhe 15 vezes.' },
-  { id: 'facepalms10', title: 'Vergonha alheia', metric: 'facepalms', target: 10,  rewardCoins: 200, rewardCrystals: 10,
-    desc: 'Faça 10 facepalms.' },
-  { id: 'compra1',    title: 'Primeiro investimento', metric: 'purchases', target: 1, rewardCoins: 100, rewardCrystals: 5,
-    desc: 'Compre 1 item na loja.' },
+  { id: 'toques50',   title: 'Aquecimento',    metric: 'taps',      target: 50,  rewardCoins: 80,  rewardCrystals: 0,
+    desc: 'Toque 50 vezes.' },
+  { id: 'shakes20',   title: 'Chacoalhador',   metric: 'shakes',    target: 20,  rewardCoins: 100, rewardCrystals: 1,
+    desc: 'Chacoalhe 20 vezes.' },
+  { id: 'facepalms15', title: 'Vergonha alheia', metric: 'facepalms', target: 15,  rewardCoins: 130, rewardCrystals: 1,
+    desc: 'Faça 15 facepalms.' },
+  { id: 'compras2',   title: 'Primeiro investimento', metric: 'purchases', target: 2, rewardCoins: 50, rewardCrystals: 2,
+    desc: 'Compre 2 itens na loja.' },
 ];
 
+/* 21 conquistas (v2: eram 12) com degraus intermediários por tipo e
+   recompensa proporcional ao esforço. */
 const ACHIEVEMENTS = [
   { id: 'first-click',   title: 'Primeiro clique',  desc: 'Toque 1 vez.',               check: function (s) { return s.stats.taps >= 1; },       rewardCoins: 10,  rewardCrystals: 0 },
+  { id: 'clicks50',      title: '50 cliques',       desc: 'Some 50 cliques.',           check: function (s) { return s.clicks >= 50; },        rewardCoins: 25,  rewardCrystals: 0 },
   { id: 'clicks100',     title: '100 cliques',      desc: 'Some 100 cliques.',          check: function (s) { return s.clicks >= 100; },        rewardCoins: 50,  rewardCrystals: 5 },
+  { id: 'clicks500',     title: '500 cliques',      desc: 'Some 500 cliques.',          check: function (s) { return s.clicks >= 500; },        rewardCoins: 100, rewardCrystals: 5 },
   { id: 'clicks1000',    title: '1.000 cliques',    desc: 'Some 1.000 cliques.',        check: function (s) { return s.clicks >= 1000; },       rewardCoins: 200, rewardCrystals: 10 },
+  { id: 'clicks5000',    title: '5.000 cliques',    desc: 'Some 5.000 cliques.',        check: function (s) { return s.clicks >= 5000; },       rewardCoins: 350, rewardCrystals: 15 },
   { id: 'clicks10000',   title: '10.000 cliques',   desc: 'Some 10.000 cliques.',       check: function (s) { return s.clicks >= 10000; },      rewardCoins: 500, rewardCrystals: 20 },
   { id: 'first-shake',   title: 'Primeiro shake',   desc: 'Chacoalhe 1 vez.',           check: function (s) { return s.stats.shakes >= 1; },     rewardCoins: 25,  rewardCrystals: 0 },
+  { id: 'shakes10',      title: '10 shakes',        desc: 'Chacoalhe 10 vezes.',        check: function (s) { return s.stats.shakes >= 10; },    rewardCoins: 25,  rewardCrystals: 0 },
   { id: 'shakes100',     title: '100 shakes',       desc: 'Chacoalhe 100 vezes.',       check: function (s) { return s.stats.shakes >= 100; },   rewardCoins: 100, rewardCrystals: 5 },
+  { id: 'shakes500',     title: '500 shakes',       desc: 'Chacoalhe 500 vezes.',       check: function (s) { return s.stats.shakes >= 500; },   rewardCoins: 200, rewardCrystals: 10 },
   { id: 'first-facepalm', title: 'Primeiro facepalm', desc: 'Faça 1 facepalm.',          check: function (s) { return s.stats.facepalms >= 1; },  rewardCoins: 25,  rewardCrystals: 0 },
+  { id: 'facepalms10',   title: '10 facepalms',     desc: 'Faça 10 facepalms.',         check: function (s) { return s.stats.facepalms >= 10; }, rewardCoins: 50,  rewardCrystals: 0 },
   { id: 'facepalms50',   title: '50 facepalms',     desc: 'Faça 50 facepalms.',         check: function (s) { return s.stats.facepalms >= 50; }, rewardCoins: 100, rewardCrystals: 5 },
+  { id: 'facepalms100',  title: '100 facepalms',    desc: 'Faça 100 facepalms.',        check: function (s) { return s.stats.facepalms >= 100; }, rewardCoins: 200, rewardCrystals: 10 },
   { id: 'first-buy',     title: 'Primeira compra',  desc: 'Compre 1 item na loja.',     check: function (s) { return s.stats.purchases >= 1; },  rewardCoins: 50,  rewardCrystals: 0 },
+  { id: 'buys5',         title: 'Cliente fiel',     desc: 'Compre 5 itens na loja.',    check: function (s) { return s.stats.purchases >= 5; },  rewardCoins: 100, rewardCrystals: 5 },
   { id: 'level5',        title: 'Nível 5',          desc: 'Chegue ao nível 5.',         check: function (s) { return levelOf(s) >= 5; },         rewardCoins: 100, rewardCrystals: 5 },
+  { id: 'level10',       title: 'Nível 10',         desc: 'Chegue ao nível 10.',        check: function (s) { return levelOf(s) >= 10; },        rewardCoins: 250, rewardCrystals: 10 },
   { id: 'rich10k',       title: '10 mil moedas',    desc: 'Ganhe 10.000 moedas no total.', check: function (s) { return s.stats.totalEarned >= 10000; }, rewardCoins: 200, rewardCrystals: 10 },
   { id: 'millionaire',   title: 'Milionário',       desc: 'Ganhe 100.000 moedas no total.', check: function (s) { return s.stats.totalEarned >= 100000; }, rewardCoins: 1000, rewardCrystals: 50 },
 ];
@@ -101,11 +130,17 @@ const THEMES = [
   { id: 'fazenda',   name: 'Fazenda',   price: 20, desc: 'Verde campo e laranja.' },
 ];
 
+/* Ranking com 10 patentes (v2: eram 5) em saltos mais suaves. */
 const MILESTONES = [
-  { at: 0,     label: '🌱 Novato' },
-  { at: 100,   label: '👆 Iniciante' },
-  { at: 1000,  label: '💪 Dedicado' },
-  { at: 10000, label: '🔥 Mestre do Facepalm' },
+  { at: 0,      label: '🌱 Novato' },
+  { at: 50,     label: '🐣 Aprendiz' },
+  { at: 100,    label: '👆 Iniciante' },
+  { at: 250,    label: '💪 Esforçado' },
+  { at: 500,    label: '💪 Dedicado' },
+  { at: 1000,   label: '🔥 Veterano' },
+  { at: 2500,   label: '🔥 Mestre' },
+  { at: 5000,   label: '🏆 Elite' },
+  { at: 10000,  label: '👑 Mestre do Facepalm' },
   { at: 100000, label: '👑 Lenda' },
 ];
 
@@ -166,16 +201,21 @@ function levelOf(s) { return Math.floor(s.clicks / 100) + 1; }
 function xpInLevel(s) { return s.clicks % 100; }
 function isTurboActive(s) { return Date.now() < (s.turboUntil || 0); }
 function turboMultiplier(s) { return isTurboActive(s) ? 2 : 1; }
-function multFactor(s) { return 1 + s.shop.mult; } // Nv.0=×1, Nv.1=×2, Nv.2=×3 …
+/* Multiplicador multiplicativo: +50% por nível => 1,5^n.
+   Vale para TODOS os ganhos, então o toque não dispara na frente
+   do shake e do facepalm. */
+function multFactor(s) { return Math.pow(1.5, s.shop.mult); }
 
 function tapValue(s) {
-  return (1 + s.shop.dedo) * multFactor(s) * turboMultiplier(s);
+  return Math.floor((1 + s.shop.dedo) * multFactor(s) * turboMultiplier(s));
 }
 function shakeValue(s) {
-  return (5 + s.shop.sensor * 2 + s.shop.superShake * 5) * multFactor(s) * turboMultiplier(s);
+  // Base 5 × (1 + 40% por nível de Sensor Plus + 60% por nível de Super Shake)
+  return Math.floor(5 * (1 + 0.4 * s.shop.sensor + 0.6 * s.shop.superShake) * multFactor(s) * turboMultiplier(s));
 }
 function facepalmValue(s) {
-  return (10 + s.shop.sensor * 5) * multFactor(s) * turboMultiplier(s);
+  // Base 10 × (1 + 40% por nível de Sensor Plus)
+  return Math.floor(10 * (1 + 0.4 * s.shop.sensor) * multFactor(s) * turboMultiplier(s));
 }
 function shopPrice(item) {
   const level = state.shop[item.id] || 0;
@@ -218,25 +258,49 @@ function checkAchievements() {
 }
 
 /* ---------------- Ações do jogo ---------------- */
+/* Squash do mascote por animação no MESMO elemento (v2.1): a imagem
+   nunca é remontada a cada toque — remontar liberava a captura de
+   ponteiro no meio do toque e o clique se perdia (bug pós-troca de aba). */
+function squashMascot() {
+  const img = $('game-mascot');
+  if (!img || typeof img.animate !== 'function') return;
+  img.animate(
+    [{ transform: 'scale(1)' }, { transform: 'scale(0.92)' }, { transform: 'scale(1)' }],
+    { duration: 180, easing: 'ease-out' }
+  );
+}
+
+/* Centro do mascote (em coordenadas do tap-target) — o +pontos flutuante
+   dos botões Shake/Facepalm sobe do mascote, igual ao do toque. */
+function mascotCenter() {
+  const target = $('tap-target');
+  if (!target) return { x: undefined, y: undefined };
+  const r = target.getBoundingClientRect();
+  return { x: r.width / 2, y: r.height / 2 };
+}
+
 function doTap(x, y) {
   const v = tapValue(state);
   gain(v, 'tap');
+  squashMascot();
   floatNum('+' + v, x, y);
 }
 
 let lastFacepalmAt = 0;
 function doFacepalm(x, y) {
   const now = Date.now();
-  if (now - lastFacepalmAt < 1000) { toast('⏳ Facepalm em cooldown — espere 1s.'); return; }
+  if (now - lastFacepalmAt < 1100) { toast('⏳ Facepalm em cooldown — espere 1s.'); return; }
   lastFacepalmAt = now;
   const v = facepalmValue(state);
   gain(v, 'facepalm');
+  squashMascot();
   floatNum('🤦 +' + v, x, y);
 }
 
 function doShake(x, y) {
   const v = shakeValue(state);
   gain(v, 'shake');
+  squashMascot();
   floatNum('📳 +' + v, x, y);
 }
 
@@ -350,6 +414,139 @@ function onDeviceMotion(e) {
     }
   }
   lastAccel = { x: a.x || 0, y: a.y || 0, z: a.z || 0 };
+}
+
+/* ---------------- Facepalm por aproximação (sensor de proximidade) ----------------
+   Tenta, nesta ordem (v2.1):
+   1. Sensor de proximidade do aparelho: eventos 'deviceproximity' /
+      'userproximity' (onde o navegador oferece — ex.: Firefox Android).
+   2. Câmera frontal como sensor: mede SÓ o brilho médio da imagem
+      localmente (canvas), nada é gravado nem enviado. Aproximar a mão
+      ou a testa escurece a imagem => facepalm. O stream é parado ao
+      desativar. Requer permissão de câmera; se negada, cai para o modo 3.
+   3. Zona de aproximação: círculo 🤚 na tela + passar o mouse/dedo sobre
+      o mascote sem clicar (hover de 650 ms) => facepalm.
+   Alternativa que sempre funciona: segurar o mascote por ≥ 600 ms.
+   Cooldown ~1100 ms: um gesto conta uma vez. */
+let proxActive = false;
+let proxMode = 'off'; // 'sensor' | 'camera' | 'zona'
+let lastProxAt = 0;
+let proxHoverTimer = null;
+let cameraStream = null;
+let cameraTimer = null;
+let cameraBaseline = null;
+
+function proxStatus(msg) {
+  const el = $('prox-status');
+  if (el) el.textContent = msg;
+}
+
+function tryProximityFacepalm(source) {
+  const now = Date.now();
+  if (now - lastProxAt < 1100) return;
+  lastProxAt = now;
+  const c = mascotCenter();
+  doFacepalm(c.x, c.y);
+  if (source) proxStatus('🤦 Aproximação detectada (' + source + ')!');
+}
+
+function onDeviceProximity(e) {
+  if (!proxActive) return;
+  // 'deviceproximity': e.value (cm) e e.min; 'userproximity': e.near (bool)
+  const near = (typeof e.near === 'boolean') ? e.near : (typeof e.value === 'number' && e.value <= (e.min || 1));
+  if (near) tryProximityFacepalm('sensor do aparelho');
+}
+
+function startCameraProx() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(false);
+  return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+    .then(function (stream) {
+      cameraStream = stream;
+      const video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = stream;
+      const play = video.play();
+      if (play && play.catch) play.catch(function () { /* autoplay bloqueado: tenta mesmo assim */ });
+      const canvas = document.createElement('canvas');
+      canvas.width = 32; canvas.height = 24;
+      const ctx = canvas.getContext('2d');
+      cameraBaseline = null;
+      cameraTimer = setInterval(function () {
+        if (!proxActive || video.readyState < 2) return;
+        try {
+          ctx.drawImage(video, 0, 0, 32, 24);
+          const data = ctx.getImageData(0, 0, 32, 24).data;
+          let sum = 0;
+          for (let i = 0; i < data.length; i += 4) sum += (data[i] + data[i + 1] + data[i + 2]) / 3;
+          const brightness = sum / (data.length / 4); // 0 (escuro) a 255 (claro)
+          if (cameraBaseline === null) { cameraBaseline = brightness; return; }
+          // Mão/testa perto => imagem escurece bem abaixo da linha de base
+          if (brightness < cameraBaseline * 0.55 && brightness < 90) {
+            tryProximityFacepalm('câmera frontal');
+            cameraBaseline = brightness; // re-calibra para não disparar em rajada
+          } else {
+            cameraBaseline = cameraBaseline * 0.9 + brightness * 0.1; // acompanha a luz ambiente
+          }
+        } catch (err) { /* frame indisponível: ignora */ }
+      }, 200);
+      return true;
+    })
+    .catch(function () { return false; });
+}
+
+function stopCameraProx() {
+  if (cameraTimer) { clearInterval(cameraTimer); cameraTimer = null; }
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(function (t) { t.stop(); });
+    cameraStream = null;
+  }
+  cameraBaseline = null;
+}
+
+async function enableProximity() {
+  if (proxActive) { disableProximity(); return; }
+  proxActive = true;
+  const btn = $('btn-prox');
+  if (btn) btn.textContent = 'Sensor de proximidade ativo ✓ (tocar para desligar)';
+  // Modo 1: sensor do aparelho (se o navegador oferecer)
+  if (typeof window !== 'undefined' && ('ondeviceproximity' in window || 'onuserproximity' in window)) {
+    proxMode = 'sensor';
+    window.addEventListener('deviceproximity', onDeviceProximity);
+    window.addEventListener('userproximity', onDeviceProximity);
+    proxStatus('📡 Sensor de proximidade do aparelho ativo — aproxime a mão/testa do sensor.');
+    toast('📡 Sensor de proximidade ativo — aproxime a mão ou a testa!');
+    return;
+  }
+  // Modo 2: câmera frontal como sensor de brilho
+  proxStatus('📷 Tentando a câmera frontal como sensor…');
+  const cameraOk = await startCameraProx();
+  if (cameraOk) {
+    proxMode = 'camera';
+    proxStatus('📷 Câmera frontal como sensor — aproxime a mão/testa da câmera. Só o brilho é medido, nada é gravado.');
+    toast('📷 Câmera como sensor — aproxime a mão ou a testa da câmera!');
+    return;
+  }
+  // Modo 3: zona de aproximação (sempre disponível)
+  proxMode = 'zona';
+  const zone = $('prox-zone');
+  if (zone) zone.hidden = false;
+  proxStatus('🤚 Sem sensor/câmera neste aparelho — use a zona de aproximação abaixo ou passe o dedo sobre o mascote sem clicar.');
+  toast('🤚 Zona de aproximação ativa — passe o dedo sobre o mascote ou toque no círculo 🤚.');
+}
+
+function disableProximity() {
+  proxActive = false;
+  proxMode = 'off';
+  window.removeEventListener('deviceproximity', onDeviceProximity);
+  window.removeEventListener('userproximity', onDeviceProximity);
+  stopCameraProx();
+  if (proxHoverTimer) { clearTimeout(proxHoverTimer); proxHoverTimer = null; }
+  const btn = $('btn-prox');
+  if (btn) btn.textContent = 'Ativar sensor de proximidade';
+  const zone = $('prox-zone');
+  if (zone) zone.hidden = true;
+  proxStatus('');
 }
 
 /* ---------------- UI ---------------- */
@@ -557,44 +754,137 @@ function init() {
     if (v) { state.player.name = v; saveState(); renderRanking(); toast('Nome atualizado para ' + v + '.'); }
   });
 
-  // Toque vs. segurar (facepalm) no mascote
+  // Toque vs. segurar (facepalm) no mascote — com fallback de clique (v2.1).
+  // Bug corrigido: depois de trocar de aba, o toque parava. Causa: o botão
+  // só contava o par pointerdown→pointerup; a rolagem suave da troca de
+  // aba cancelava o ponteiro (pointercancel) sem pointerup, o toque se
+  // perdia em silêncio e o estado "segurando" ficava travado. Correção:
+  // (1) onClick como fallback — se o pointerup se perder, o clique conta
+  // a ação, com guarda pressHandled para não contar duas vezes;
+  // (2) pointercancel/pointerleave limpam o toque pendente e o holding;
+  // (3) a imagem nunca é remontada (squash por el.animate(), ver
+  // squashMascot); (4) troca de aba com rolagem instantânea (goToTab).
   const target = $('tap-target');
   let pressStart = 0;
   let pressPos = null;
+  let pressHandled = false; // true quando o pointerup já resolveu o toque
+  function clearPress() {
+    pressStart = 0;
+    pressPos = null;
+    target.classList.remove('holding');
+  }
+  function resolvePress() {
+    if (!pressStart) return;
+    const heldMs = Date.now() - pressStart;
+    const pos = pressPos;
+    clearPress();
+    pressHandled = true;
+    // Segurar >= 600ms = facepalm (+10); toque rápido = tap (+1)
+    if (heldMs >= 600) doFacepalm(pos ? pos.x : undefined, pos ? pos.y : undefined);
+    else doTap(pos ? pos.x : undefined, pos ? pos.y : undefined);
+  }
   target.addEventListener('pointerdown', function (e) {
+    pressHandled = false;
     pressStart = Date.now();
     const rect = target.getBoundingClientRect();
     pressPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     target.classList.add('holding');
   });
-  target.addEventListener('pointerup', function () {
-    target.classList.remove('holding');
-    if (!pressStart) return;
-    const heldMs = Date.now() - pressStart;
-    pressStart = 0;
-    // Segurar >= 600ms = facepalm (+10); toque rápido = tap (+1)
-    if (heldMs >= 600) doFacepalm(pressPos ? pressPos.x : undefined, pressPos ? pressPos.y : undefined);
-    else doTap(pressPos ? pressPos.x : undefined, pressPos ? pressPos.y : undefined);
+  target.addEventListener('pointerup', resolvePress);
+  // Toque cancelado (rolagem, interrupção): limpa o estado travado.
+  // Se o navegador ainda disparar click, o fallback abaixo conta a ação.
+  target.addEventListener('pointercancel', clearPress);
+  target.addEventListener('lostpointercapture', clearPress);
+  target.addEventListener('pointerleave', function () {
+    if (proxHoverTimer) { clearTimeout(proxHoverTimer); proxHoverTimer = null; }
+    clearPress();
   });
-  target.addEventListener('pointerleave', function () { target.classList.remove('holding'); });
+  // Fallback de clique: conta o toque quando o pointerup se perdeu.
+  // Teclado (Enter/Espaço) também chega aqui (detail 0 ou pointerdown ausente).
+  target.addEventListener('click', function () {
+    if (pressHandled) { pressHandled = false; return; }
+    if (pressStart) return; // pointerup ainda vai resolver
+    doTap();
+  });
   target.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); doTap(); }
   });
+  // Facepalm por aproximação via hover no mascote (modo zona/câmera):
+  // passar o dedo/mouse sobre o mascote sem clicar por 650 ms conta.
+  target.addEventListener('pointerenter', function () {
+    if (!proxActive || proxMode === 'sensor') return;
+    if (proxHoverTimer) clearTimeout(proxHoverTimer);
+    proxHoverTimer = setTimeout(function () { tryProximityFacepalm('aproximação'); }, 650);
+  });
 
-  // Botões de ação
-  $('btn-shake').addEventListener('click', function () { doShake(); });
-  $('btn-facepalm').addEventListener('click', function () { doFacepalm(); });
+  // Botões de ação com o MESMO feedback do toque (v2.1): apertar afunda
+  // o botão (scale 0,94), soltar conta a ação, o mascote faz squash e
+  // o +pontos sobe dele. pointerup conta; click com detail===0 (teclado)
+  // conta sem duplicar — pointercancel/pointerleave só limpam o visual.
+  function wireActionButton(btn, action) {
+    if (!btn) return;
+    let pressed = false;
+    btn.addEventListener('pointerdown', function () {
+      pressed = true;
+      btn.classList.add('pressed');
+    });
+    btn.addEventListener('pointerup', function () {
+      if (!pressed) return;
+      pressed = false;
+      btn.classList.remove('pressed');
+      const c = mascotCenter();
+      action(c.x, c.y);
+    });
+    btn.addEventListener('pointercancel', function () {
+      pressed = false;
+      btn.classList.remove('pressed');
+    });
+    btn.addEventListener('pointerleave', function () {
+      pressed = false;
+      btn.classList.remove('pressed');
+    });
+    btn.addEventListener('click', function (e) {
+      if (e.detail === 0) { // teclado / tecnologia assistiva
+        const c = mascotCenter();
+        action(c.x, c.y);
+      }
+    });
+  }
+  wireActionButton($('btn-shake'), function (x, y) { doShake(x, y); });
+  wireActionButton($('btn-facepalm'), function (x, y) { doFacepalm(x, y); });
   $('btn-motion').addEventListener('click', enableMotion);
+
+  // Sensor de proximidade + zona de aproximação
+  $('btn-prox').addEventListener('click', enableProximity);
+  $('prox-zone').addEventListener('pointerenter', function () {
+    if (proxActive) tryProximityFacepalm('zona de aproximação');
+  });
+  $('prox-zone').addEventListener('click', function () {
+    if (proxActive) tryProximityFacepalm('zona de aproximação');
+  });
   window.addEventListener('devicemotion', onDeviceMotion);
 
-  // Abas
-  document.querySelectorAll('.tab').forEach(function (tab) {
-    tab.addEventListener('click', function () {
-      document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
-      document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
-      tab.classList.add('active');
-      $(tab.dataset.tab).classList.add('active');
+  // Abas — troca com rolagem INSTANTÂNEA (v2.1). A rolagem suave
+  // (behavior:'smooth') da troca de aba cancelava o toque no celular.
+  function goToTab(tabId) {
+    document.querySelectorAll('.tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.tab === tabId);
     });
+    document.querySelectorAll('.tab-panel').forEach(function (p) {
+      p.classList.toggle('active', p.id === tabId);
+    });
+    document.querySelectorAll('.bottom-nav button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.goto === tabId);
+    });
+    const panel = $(tabId);
+    if (panel) panel.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }
+  window.FacePalmGoToTab = goToTab;
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () { goToTab(tab.dataset.tab); });
+  });
+  document.querySelectorAll('.bottom-nav button').forEach(function (btn) {
+    btn.addEventListener('click', function () { goToTab(btn.dataset.goto); });
   });
 
   // Ranking e reset
@@ -635,10 +925,10 @@ if (typeof window !== 'undefined') {
     state: function () { return state; },
     tapValue: tapValue, shakeValue: shakeValue, facepalmValue: facepalmValue,
     levelOf: levelOf, shopPrice: shopPrice, SHOP: SHOP, MISSIONS: MISSIONS,
-    ACHIEVEMENTS: ACHIEVEMENTS, THEMES: THEMES,
+    ACHIEVEMENTS: ACHIEVEMENTS, THEMES: THEMES, MILESTONES: MILESTONES,
   };
   document.addEventListener('DOMContentLoaded', init);
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { tapValue: tapValue, shakeValue: shakeValue, facepalmValue: facepalmValue, levelOf: levelOf, shopPrice: shopPrice, defaultState: defaultState, SHOP: SHOP, MISSIONS: MISSIONS, ACHIEVEMENTS: ACHIEVEMENTS, THEMES: THEMES };
+  module.exports = { tapValue: tapValue, shakeValue: shakeValue, facepalmValue: facepalmValue, levelOf: levelOf, shopPrice: shopPrice, defaultState: defaultState, SHOP: SHOP, MISSIONS: MISSIONS, ACHIEVEMENTS: ACHIEVEMENTS, THEMES: THEMES, MILESTONES: MILESTONES };
 }
