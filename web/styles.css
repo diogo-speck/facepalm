@@ -1,0 +1,218 @@
+/* FacePalm Game — web/styles.css
+   Sem build step. Temas via [data-theme] no <body> e variáveis CSS.
+   Tema Clássico segue a identidade original: verde Android (#78c257),
+   fundo da tela de login #F5F5F5, texto preto. */
+
+:root {
+  --radius: 16px;
+  --shadow: 0 6px 24px rgba(0, 0, 0, .14);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- Temas ---------- */
+body[data-theme="classico"] {
+  --bg: #f5f5f5; --surface: #ffffff; --text: #111111; --muted: #666666;
+  --primary: #78c257; --primary-dark: #5da33f; --accent: #ff8c00;
+  --border: #e0e0e0; --gold: #f5a623; --card: #ffffff;
+}
+body[data-theme="espaco"] {
+  --bg: #0b1026; --surface: #1a2145; --text: #eaf0ff; --muted: #9aa8d6;
+  --primary: #7c5cff; --primary-dark: #5a3fd6; --accent: #00d4ff;
+  --border: #2c3766; --gold: #ffd166; --card: #1a2145;
+}
+body[data-theme="piratas"] {
+  --bg: #2b1a0e; --surface: #3d2716; --text: #ffe9c4; --muted: #c9a87c;
+  --primary: #c98a2b; --primary-dark: #a66d1d; --accent: #ffcf3f;
+  --border: #5a3d22; --gold: #ffd166; --card: #3d2716;
+}
+body[data-theme="medieval"] {
+  --bg: #2a0e0e; --surface: #3d1515; --text: #ffe9d6; --muted: #d6a08a;
+  --primary: #b03a2e; --primary-dark: #8e2b21; --accent: #e8c15a;
+  --border: #5c2222; --gold: #ffd166; --card: #3d1515;
+}
+body[data-theme="cyberpunk"] {
+  --bg: #0d0221; --surface: #1b0b3a; --text: #f0f0ff; --muted: #b9a8e8;
+  --primary: #ff2e88; --primary-dark: #d11a6d; --accent: #00f0ff;
+  --border: #3a1a6e; --gold: #ffe600; --card: #1b0b3a;
+}
+body[data-theme="fazenda"] {
+  --bg: #e8f3d8; --surface: #ffffff; --text: #22331a; --muted: #6b7f5e;
+  --primary: #5da33f; --primary-dark: #467e2e; --accent: #e67e22;
+  --border: #cfe0b8; --gold: #d48806; --card: #ffffff;
+}
+
+/* ---------- Layout base ---------- */
+.screen { max-width: 560px; margin: 0 auto; padding: 16px; }
+@media (min-width: 900px) {
+  .screen { max-width: 720px; padding: 24px; }
+  .tap-target { width: 300px; height: 300px; }
+}
+
+h1, h2 { margin: 8px 0; }
+h2 { font-size: 1.25rem; }
+.panel-note, .login-note, .footer-note { color: var(--muted); font-size: .85rem; line-height: 1.5; }
+code { background: rgba(0,0,0,.08); padding: 1px 5px; border-radius: 6px; font-size: .85em; }
+body[data-theme="espaco"] code, body[data-theme="piratas"] code,
+body[data-theme="medieval"] code, body[data-theme="cyberpunk"] code { background: rgba(255,255,255,.12); }
+
+/* ---------- Login ---------- */
+.screen-login {
+  background: #f5f5f5; /* cor original da activity_login.xml */
+  color: #111;
+  min-height: 100vh;
+  display: flex; align-items: flex-start; justify-content: center;
+}
+.login-card {
+  background: #fff; width: 100%; max-width: 420px; margin-top: 24px;
+  padding: 28px 24px; border-radius: var(--radius); box-shadow: var(--shadow);
+  text-align: center;
+}
+.login-logo-wrap { display: flex; justify-content: center; }
+.login-title { font-size: 28px; font-weight: 800; color: #000; margin: 16px 0 4px; }
+.login-subtitle { color: #666; margin: 0 0 20px; }
+.field-label { display: block; text-align: left; font-size: .85rem; font-weight: 600; margin: 12px 0 4px; color: #333; }
+
+input[type="text"], input[type="password"] {
+  width: 100%; padding: 12px; font-size: 1rem; border: 1px solid #ccc;
+  border-radius: 10px; background: #fff; color: #111; outline: none;
+}
+input[type="text"]:focus, input[type="password"]:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(120,194,87,.25); }
+#player-name { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+
+/* ---------- Botões ---------- */
+.btn {
+  font: inherit; font-weight: 700; cursor: pointer; border: none;
+  border-radius: 12px; padding: 12px 16px; background: var(--surface);
+  color: var(--text); border: 1px solid var(--border);
+}
+.btn:hover { filter: brightness(.97); }
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary { background: var(--primary); color: #fff; border-color: transparent; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-ghost { background: transparent; }
+.btn-small { padding: 8px 10px; font-size: .85rem; }
+.btn-danger { color: #c0392b; border-color: #e0a9a9; }
+.btn-block { width: 100%; margin-top: 12px; }
+
+/* ---------- Header / stats ---------- */
+.game-header {
+  display: flex; gap: 12px; align-items: center; justify-content: space-between;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow);
+}
+.player-box { display: flex; gap: 10px; align-items: center; min-width: 0; flex: 1; }
+.player-avatar { font-size: 2rem; }
+.player-info { flex: 1; min-width: 0; }
+#player-name { font-weight: 800; font-size: 1rem; padding: 6px 8px; }
+.level-line { display: flex; gap: 8px; align-items: center; font-size: .8rem; color: var(--muted); margin-top: 6px; }
+.xp-bar { flex: 1; height: 8px; background: var(--border); border-radius: 99px; overflow: hidden; }
+.xp-fill { height: 100%; width: 0%; background: var(--primary); transition: width .3s; }
+
+.stats-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0;
+}
+.stat {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 10px 6px; text-align: center;
+}
+.stat-label { display: block; font-size: .75rem; color: var(--muted); }
+.stat strong { font-size: 1.05rem; }
+@media (max-width: 420px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+
+.turbo-banner, .sensor-banner {
+  border-radius: 12px; padding: 10px 12px; text-align: center;
+  font-weight: 700; margin-bottom: 10px;
+}
+.turbo-banner { background: #ff5722; color: #fff; }
+.sensor-banner { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+
+/* ---------- Área de toque ---------- */
+.tap-area { text-align: center; margin: 8px 0; }
+.tap-target {
+  position: relative; width: 240px; height: 240px; margin: 0 auto;
+  border-radius: 50%; background: var(--surface); border: 3px solid var(--primary);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; user-select: none; touch-action: manipulation;
+  box-shadow: var(--shadow); overflow: hidden;
+}
+.tap-target:active { transform: scale(.96); }
+.tap-target.holding { outline: 4px solid var(--accent); }
+.mascot-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tap-mascot { width: 92%; height: 92%; object-fit: contain; border-radius: 50%; }
+.mascot-fallback { font-size: 120px; align-items: center; justify-content: center; }
+.float-layer { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.float-num {
+  position: absolute; left: 50%; top: 40%; font-weight: 900; font-size: 1.4rem;
+  color: var(--accent); text-shadow: 0 2px 6px rgba(0,0,0,.35);
+  animation: floatUp 0.9s ease-out forwards; transform: translateX(-50%);
+}
+@keyframes floatUp {
+  from { opacity: 1; transform: translate(-50%, 0); }
+  to { opacity: 0; transform: translate(-50%, -70px); }
+}
+.tap-hint { color: var(--muted); }
+.tap-hint.small { font-size: .8rem; }
+
+.actions-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
+.actions-row .btn { flex: 1 1 140px; }
+
+.toast {
+  min-height: 1.4em; text-align: center; font-weight: 700; color: var(--primary-dark);
+  margin: 4px 0 12px;
+}
+
+/* ---------- Abas ---------- */
+.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+.tab {
+  flex: 1 0 auto; padding: 10px 10px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+  white-space: nowrap;
+}
+.tab.active { background: var(--primary); color: #fff; border-color: transparent; }
+.badge {
+  display: inline-block; background: #e74c3c; color: #fff; border-radius: 99px;
+  font-size: .7rem; padding: 1px 7px; margin-left: 4px;
+}
+.tab-panel { display: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-top: 10px; }
+.tab-panel.active { display: block; }
+
+/* ---------- Listas ---------- */
+.shop-list, .missions-list, .achievements-list, .themes-list {
+  display: grid; gap: 10px;
+}
+@media (min-width: 700px) { .shop-list, .themes-list { grid-template-columns: 1fr 1fr; } }
+.card {
+  border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+  background: var(--card); display: flex; flex-direction: column; gap: 6px;
+}
+.card h3 { margin: 0; font-size: 1rem; }
+.card p { margin: 0; color: var(--muted); font-size: .88rem; }
+.card .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card .price { font-weight: 800; }
+.card.locked { opacity: .65; }
+.card.unlocked { border-color: var(--primary); }
+.progress { height: 8px; background: var(--border); border-radius: 99px; overflow: hidden; }
+.progress > div { height: 100%; background: var(--primary); }
+
+.ranking-list { padding-left: 20px; }
+.ranking-list li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.ranking-milestones { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.milestone {
+  font-size: .8rem; padding: 5px 9px; border-radius: 99px;
+  background: var(--border); color: var(--text);
+}
+.milestone.reached { background: var(--primary); color: #fff; }
+
+.game-footer { margin-top: 16px; text-align: center; }
