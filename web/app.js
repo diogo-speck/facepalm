@@ -23,6 +23,9 @@
      por aproximação (sensor do aparelho → câmera frontal → zona de
      aproximação); clique do mascote com fallback onClick e sem remontar
      a imagem (bug: o clique parava depois de trocar de aba).
+   - v1.0 (09/12/2026): release no GitHub — a versão web (v2.1) publicada
+     no GitHub Pages, com o zip para jogar offline. Depois da release:
+     exportar/importar o save como JSON (backup do progresso local).
    ========================================================================== */
 
 /* ---------------- Configuração da API ---------------- */
@@ -374,6 +377,59 @@ function saveRankingEntry() {
   try { localStorage.setItem(RANKING_KEY, JSON.stringify(list.slice(0, 20))); } catch (e) { /* ignore */ }
   toast('📊 Pontuação salva no ranking local.');
   renderRanking();
+}
+
+/* ---------------- Exportar / importar save ----------------
+   O save é exatamente o JSON guardado em localStorage na chave
+   SAVE_KEY (facepalm_save_v1): o mesmo objeto de defaultState().
+   Exportar baixa esse JSON; importar lê um arquivo JSON, valida a
+   estrutura mínima e o grava na mesma chave — loadState() já mescla
+   os campos com os padrões, então saves antigos ou incompletos
+   continuam válidos. O ranking local não vai junto no arquivo. */
+function exportSave() {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (!raw) { toast('Nada para exportar — ainda não há save.'); return; }
+  const blob = new Blob([raw], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'facepalm-save-' + todayStr() + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  toast('💾 Save exportado — guarde o arquivo para restaurar depois.');
+}
+
+/* Estrutura mínima de um save válido: os campos que loadState()
+   espera mesclar com os padrões. */
+function isValidSave(obj) {
+  return !!obj && typeof obj === 'object' && !Array.isArray(obj)
+    && typeof obj.clicks === 'number' && typeof obj.coins === 'number'
+    && !!obj.player && typeof obj.player === 'object'
+    && !!obj.shop && typeof obj.shop === 'object'
+    && !!obj.stats && typeof obj.stats === 'object';
+}
+
+function importSave(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function () {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!isValidSave(parsed)) { toast('Arquivo inválido — não parece um save do FacePalm.'); return; }
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(parsed)); }
+      catch (e) { toast('Não foi possível gravar o save importado.'); return; }
+      state = loadState();
+      saveState();
+      render();
+      toast('📥 Save importado! Progresso restaurado.');
+    } catch (e) {
+      toast('Não consegui ler esse arquivo — confira se é um save JSON do FacePalm.');
+    }
+  };
+  reader.onerror = function () { toast('Erro ao ler o arquivo.'); };
+  reader.readAsText(file);
 }
 
 /* ---------------- Sensor de movimento (shake real) ---------------- */
@@ -896,6 +952,38 @@ function init() {
     location.reload();
   });
 
+  // Exportar / importar save: botões criados ao lado do Reset, no cabeçalho.
+  // Exportar baixa o JSON do save; importar abre o seletor de arquivo.
+  const resetBtn = $('btn-reset');
+  if (resetBtn && resetBtn.parentNode) {
+    const btnExport = document.createElement('button');
+    btnExport.id = 'btn-export-save';
+    btnExport.className = 'btn btn-small';
+    btnExport.type = 'button';
+    btnExport.title = 'Baixar o progresso como arquivo JSON';
+    btnExport.textContent = 'Exportar save';
+    btnExport.addEventListener('click', exportSave);
+    resetBtn.parentNode.insertBefore(btnExport, resetBtn.nextSibling);
+    const btnImport = document.createElement('button');
+    btnImport.id = 'btn-import-save';
+    btnImport.className = 'btn btn-small';
+    btnImport.type = 'button';
+    btnImport.title = 'Restaurar o progresso de um arquivo JSON';
+    btnImport.textContent = 'Importar save';
+    const fileInput = document.createElement('input');
+    fileInput.id = 'import-save-input';
+    fileInput.type = 'file';
+    fileInput.accept = 'application/json,.json';
+    fileInput.hidden = true;
+    fileInput.addEventListener('change', function () {
+      importSave(fileInput.files && fileInput.files[0]);
+      fileInput.value = '';
+    });
+    btnImport.addEventListener('click', function () { fileInput.click(); });
+    resetBtn.parentNode.insertBefore(btnImport, btnExport.nextSibling);
+    resetBtn.parentNode.appendChild(fileInput);
+  }
+
   // Toque automático: 1 tick por segundo
   setInterval(function () {
     if (state.shop.auto > 0 && !$('screen-game').hidden) {
@@ -926,9 +1014,10 @@ if (typeof window !== 'undefined') {
     tapValue: tapValue, shakeValue: shakeValue, facepalmValue: facepalmValue,
     levelOf: levelOf, shopPrice: shopPrice, SHOP: SHOP, MISSIONS: MISSIONS,
     ACHIEVEMENTS: ACHIEVEMENTS, THEMES: THEMES, MILESTONES: MILESTONES,
+    isValidSave: isValidSave,
   };
   document.addEventListener('DOMContentLoaded', init);
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { tapValue: tapValue, shakeValue: shakeValue, facepalmValue: facepalmValue, levelOf: levelOf, shopPrice: shopPrice, defaultState: defaultState, SHOP: SHOP, MISSIONS: MISSIONS, ACHIEVEMENTS: ACHIEVEMENTS, THEMES: THEMES, MILESTONES: MILESTONES };
+  module.exports = { tapValue: tapValue, shakeValue: shakeValue, facepalmValue: facepalmValue, levelOf: levelOf, shopPrice: shopPrice, defaultState: defaultState, isValidSave: isValidSave, SHOP: SHOP, MISSIONS: MISSIONS, ACHIEVEMENTS: ACHIEVEMENTS, THEMES: THEMES, MILESTONES: MILESTONES };
 }

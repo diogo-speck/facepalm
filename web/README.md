@@ -1,5 +1,7 @@
 # FacePalm Game — versão web
 
+[**Jogar online (GitHub Pages)**](https://diogo-speck.github.io/facepalm/web/) · [**Baixar a release v1.0**](https://github.com/diogo-speck/facepalm/releases/tag/v1.0)
+
 Versão jogável para celular e desktop, sem build step, a partir de
 `README.md` e `docs/ideas.md` do repositório `diogo-speck/facepalm`.
 
@@ -185,6 +187,14 @@ Progresso salvo em `localStorage` (`facepalm_save_v1`): jogador,
 cliques, moedas, cristais, níveis da loja, missões do dia,
 conquistas, temas e turbo. Botão **Reset** apaga o save e o ranking
 local. Nome do jogador é editável no cabeçalho do jogo.
+
+**Backup do save:** os botões **Exportar save** e **Importar save**
+(ao lado do Reset, no cabeçalho) fazem backup do progresso em JSON.
+Exportar baixa o arquivo `facepalm-save-AAAA-MM-DD.json` com o mesmo
+formato guardado no navegador; importar lê um arquivo desses e
+restaura o progresso (o arquivo é validado antes de aplicar — se não
+for um save do FacePalm, nada muda). O ranking local não vai junto
+no arquivo.
 
 ## Como a API será plugada depois
 
