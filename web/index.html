@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#78c257">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>FacePalm Game</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -160,5 +162,14 @@
 </main>
 
 <script src="app.js"></script>
+<script>
+  // PWA: registra o service worker para o jogo abrir offline.
+  // Silencioso se o navegador não suportar ou se não estiver em HTTPS/localhost.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+</script>
 </body>
 </html>
